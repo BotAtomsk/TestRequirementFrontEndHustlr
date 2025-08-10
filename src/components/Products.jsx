@@ -8,11 +8,13 @@ import "react-loading-skeleton/dist/skeleton.css";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
 
-const Products = () => {
+let Products = () => {
   const [data, setData] = useState([]);
   const [filter, setFilter] = useState(data);
   const [loading, setLoading] = useState(false);
+  const [selectedVariants, setSelectedVariants] = useState({});
   let componentMounted = true;
+  
 
   const dispatch = useDispatch();
 
@@ -25,8 +27,34 @@ const Products = () => {
       setLoading(true);
       const response = await fetch("https://fakestoreapi.com/products/");
       if (componentMounted) {
-        setData(await response.clone().json());
-        setFilter(await response.json());
+        let products = await response.json();
+
+        // As the product data doesn't say anything about stock, I generate it randomly
+        products = products.map(product => ({
+          ...product,
+          inStock: Math.random() > 0.3,  // true or false randomly
+        }));
+
+        // As the product data doesn't have variants, I add them myself. Adding S, M, L variants for clothing.
+        products = products.map(product => {
+          if (
+            product.category === "men's clothing" ||
+            product.category === "women's clothing"
+          ) {
+            return {
+              ...product,
+              variants: ["S", "M", "L"],
+            };
+          }
+          // For others, no variants or empty array
+          return {
+            ...product,
+            variants: [],
+          };
+        });
+
+        setData(products);
+        setFilter(products);
         setLoading(false);
       }
 
@@ -119,7 +147,7 @@ const Products = () => {
                   className="card-img-top p-3"
                   src={product.image}
                   alt="Card"
-                  height={300}
+                  style={{ height: 300, width: "auto", objectFit: "contain" }}
                 />
                 <div className="card-body">
                   <h5 className="card-title">
@@ -129,6 +157,33 @@ const Products = () => {
                     {product.description.substring(0, 90)}...
                   </p>
                 </div>
+
+                {/* Variant selector dropdown */}
+                {product.variants && product.variants.length > 0 ? (
+                  <div className="card-body d-flex justify-content-center">
+                    <select
+                      className="form-select w-50 mb-3"
+                      value={selectedVariants[product.id] || product.variants[0]}
+                      onChange={(e) => {
+                        setSelectedVariants({
+                          ...selectedVariants,
+                          [product.id]: e.target.value,
+                        });
+                      }}
+                    >
+                      {product.variants.map((variant, idx) => (
+                        <option key={idx} value={variant}>
+                          {variant}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                ) : (
+                  <div className="card-body" style={{ minHeight: '85px' }}>
+                    {/* Empty div to reserve space for alignment */}
+                  </div>
+                )}
+
                 <ul className="list-group list-group-flush">
                   <li className="list-group-item lead">$ {product.price}</li>
                   {/* <li className="list-group-item">Dapibus ac facilisis in</li>
@@ -141,15 +196,23 @@ const Products = () => {
                   >
                     Buy Now
                   </Link>
-                  <button
-                    className="btn btn-dark m-1"
-                    onClick={() => {
-                      toast.success("Added to cart");
-                      addProduct(product);
-                    }}
-                  >
-                    Add to Cart
-                  </button>
+                  {product.inStock ? (  // Ternary operator to decide what button to use depending whether there is stock or not 
+                    <button
+                      className="btn btn-success m-1"
+                      onClick={() => {
+                        toast.success("Added to cart");
+                        addProduct(product);
+                      }}
+                    >
+                      Add to Cart
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-danger m-1" disabled
+                    >
+                      Out of Stock
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
